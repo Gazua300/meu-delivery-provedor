@@ -12,7 +12,6 @@ import { Container } from "./styled"
 
 const BASE_URL = import.meta.env.VITE_BASE_URL
 
-
 const getOrderStateLabel = (state:string):string=>{
     if(state === 'REQUESTED') return 'Pendentes'
     if(state === 'FINISHED') return 'Concluídos'
@@ -170,6 +169,33 @@ const Orders:FC = ()=>{
         })
     }, [activeGroup, archivedSearch, openState])
 
+    const archivePaymentTotals = useMemo(()=>{
+        const totals = { pix: 0, credit: 0, debit: 0, unclassified: 0, general: 0 }
+
+        for(const order of archivedOrders){
+            if(order.state !== 'FINISHED') continue
+
+            const amount = Number(order.total)
+            totals.general += amount
+
+            switch(order.payment_category){
+                case 'PIX':
+                    totals.pix += amount
+                    break
+                case 'CREDIT':
+                    totals.credit += amount
+                    break
+                case 'DEBIT':
+                    totals.debit += amount
+                    break
+                default:
+                    totals.unclassified += amount
+            }
+        }
+
+        return totals
+    }, [archivedOrders])
+
     if(isUiLoading){
         return <div style={{ textAlign: 'center', marginTop: '20vh' }}>Atualizando pedidos...</div>
     }
@@ -233,14 +259,23 @@ const Orders:FC = ()=>{
                     {activeGroup ? (
                         <>
                             {openState === 'ARCHIVED' ? (
-                                <input
-                                    className="archive-search"
-                                    type="search"
-                                    value={archivedSearch}
-                                    onChange={event => setArchivedSearch(event.target.value)}
-                                    placeholder="Buscar por produto, status do pagamento ou data"
-                                    aria-label="Buscar pedidos arquivados"
-                                />
+                                <>
+                                    <div className="total-title">
+                                        <strong>Pix:</strong> {archivePaymentTotals.pix.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}{' | '}
+                                        <strong>Crédito:</strong> {archivePaymentTotals.credit.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}{' | '}
+                                        <strong>Débito:</strong> {archivePaymentTotals.debit.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}{' | '}
+                                        <strong>Sem categoria:</strong> {archivePaymentTotals.unclassified.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}{' | '}
+                                        <strong>Total geral:</strong> {archivePaymentTotals.general.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                                    </div>
+                                    <input
+                                        className="archive-search"
+                                        type="search"
+                                        value={archivedSearch}
+                                        onChange={event => setArchivedSearch(event.target.value)}
+                                        placeholder="Buscar por produto, status do pagamento ou data"
+                                        aria-label="Buscar pedidos arquivados"
+                                    />
+                                </>
                             ) : (
                                 <h3 className="total-title">
                                     Valor total R$ {activeGroup.total.toFixed(2)}
