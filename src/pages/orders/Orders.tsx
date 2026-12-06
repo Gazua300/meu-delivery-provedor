@@ -1,5 +1,5 @@
-import { useEffect, useState, useMemo, useCallback, type FC } from "react"
-import { useNavigate } from "react-router-dom"
+import { useEffect, useState, useMemo, useCallback, useRef, type FC } from "react"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { IoMdHome } from "react-icons/io"
 import axios from "axios"
 import Header from "../../components/Header"
@@ -43,6 +43,10 @@ const getArchivedPaymentStatusLabel = (status?:string | null):string=>{
 
 const Orders:FC = ()=>{
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const linkedOrderId = searchParams.get('orderId')
+    const scrolledOrderId = useRef<string | null>(null)
+    const handledLinkedOrderId = useRef<string | null>(null)
     const { providerToken, getProfile, user } = useGlobal()
     const [orders, setOrders] = useState<Order[]>([])
     const [archivedOrders, setArchivedOrders] = useState<Order[]>([])
@@ -106,6 +110,28 @@ const Orders:FC = ()=>{
         return () => window.clearInterval(refreshInterval)
     }, [fetchDashboardData])
 
+    useEffect(()=>{
+        if(
+            !linkedOrderId ||
+            isUiLoading ||
+            handledLinkedOrderId.current === linkedOrderId
+        ) return
+
+        const activeOrder = orders.find(order => order.id === linkedOrderId)
+        if(activeOrder){
+            handledLinkedOrderId.current = linkedOrderId
+            setOpenState(activeOrder.state)
+            return
+        }
+
+        const archivedOrder = archivedOrders.find(order => order.id === linkedOrderId)
+        if(archivedOrder){
+            handledLinkedOrderId.current = linkedOrderId
+            setOpenState('ARCHIVED')
+            setArchivedSearch('')
+        }
+    }, [linkedOrderId, isUiLoading, orders, archivedOrders])
+
     const handleArchiveOrder = async(order:Order)=>{
         const description = order.state === 'EXPIRED'
             ? `Arquivar o pedido expirado "${order.product}"? Ele deixará de aparecer nas listas do fornecedor.`
@@ -168,6 +194,16 @@ const Orders:FC = ()=>{
             )
         })
     }, [activeGroup, archivedSearch, openState])
+
+    useEffect(()=>{
+        if(!linkedOrderId || scrolledOrderId.current === linkedOrderId) return
+        if(!displayedOrders.some(order => order.id === linkedOrderId)) return
+
+        scrolledOrderId.current = linkedOrderId
+        document
+            .getElementById(`order-${linkedOrderId}`)
+            ?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, [linkedOrderId, displayedOrders])
 
     const archivePaymentTotals = useMemo(()=>{
         const totals = { pix: 0, credit: 0, debit: 0, unclassified: 0, general: 0 }
@@ -284,6 +320,7 @@ const Orders:FC = ()=>{
 
                             {displayedOrders.map(order=>(
                                 <div
+                                    id={`order-${order.id}`}
                                     className={`card${blinkingOrderIds.has(order.id) ? ' card--paid-overdue' : ''}`}
                                     key={order.id}
                                 >
